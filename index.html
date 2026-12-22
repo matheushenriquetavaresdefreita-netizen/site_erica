@@ -111,6 +111,7 @@ a{-webkit-tap-highlight-color:transparent}
   display:block; position:relative; z-index:1;
 }
 @media (min-aspect-ratio:1/1){ #intro video#film{ -webkit-mask-image:linear-gradient(90deg,transparent 0,#000 16%,#000 84%,transparent 100%); mask-image:linear-gradient(90deg,transparent 0,#000 16%,#000 84%,transparent 100%) } }
+#intro video::-webkit-media-controls,#intro video::-webkit-media-controls-start-playback-button,#intro video::-webkit-media-controls-panel{display:none !important; -webkit-appearance:none}
 #intro video#filmbg{position:absolute; inset:0; z-index:0; object-fit:cover !important; filter:blur(38px) brightness(.55) saturate(1.2); transform:scale(1.25)}
 #intro .veil{
   position:absolute; inset:0;
@@ -956,11 +957,11 @@ var CONFIG = {
   slots: [
     { day: "Ter 05/01", times: ["09:00","09:30","10:00","10:30","11:00"], taken: ["09:30","10:30"] },
     { day: "Qua 06/01", times: ["09:00","09:30","10:00","10:30","11:00"], taken: ["09:00"] },
-    { day: "Qui 08/01", times: ["09:00","09:30","10:00","10:30","11:00"], taken: [] }
+    { day: "Sex 08/01", times: ["09:00","09:30","10:00","10:30","11:00"], taken: [] }
   ],
   testimonials: [
     { q: "Em 20 minutos saíram as fotos mais bonitas que já tivemos.", a: "Camila & família" },
-    { q: "Processo leve, sem estresse.", a: "Rafael M." },
+    { q: "Processo leve, sem estresse, e as crianças amaram.", a: "Rafael M." },
     { q: "Reservei pelo WhatsApp em um minuto.", a: "Juliana P." }
   ]
 };
@@ -1213,8 +1214,15 @@ function limitPitch(){
   if (dragY < lo){ dragY = lo; velY = 0; }
 }
 
+var AUTO_DEG_S = 7, autoK = 0, lastT = 0;   // 7°/s ≈ volta completa em ~51s
 function frame(){
   var lit = focused >= 0;
+  var now = performance.now(), dt = lastT ? Math.min(0.05, (now - lastT) / 1000) : 0.016;
+  lastT = now;
+  /* giro automático contínuo: pausa suave ao arrastar/abrir foto, retoma sozinho */
+  var canSpin = !lit && !dragging && !reduce && !body.classList.contains("gridview");
+  autoK += ((canSpin ? 1 : 0) - autoK) * Math.min(1, dt * (canSpin ? 1.2 : 6));
+  spin += AUTO_DEG_S * autoK * dt;
 
   /* The orb never turns on its own — it only carries the momentum of a drag,
      on both axes, and it holds completely still while a frame is open. */
@@ -1440,11 +1448,15 @@ if (hasFilm){
   film.style.objectPosition = CONFIG.introPos;
   film.style.objectFit = CONFIG.introFit === "cover" ? "cover" : "contain";
   var fbg = document.getElementById("filmbg");
-  if (fbg){ fbg.muted = true; fbg.src = INTRO_FILM; fbg.playbackRate = FILM_RATE; fbg.play().catch(function(){});
+  if (fbg && matchMedia("(min-aspect-ratio:1/1)").matches){ fbg.muted = true; fbg.src = INTRO_FILM; fbg.playbackRate = FILM_RATE; fbg.play().catch(function(){});
     film.addEventListener("playing", function(){ try{ fbg.currentTime = film.currentTime; }catch(e){} fbg.playbackRate = FILM_RATE; fbg.play().catch(function(){}); }, {once:true}); }
 
   // counts toward the splash either way, so a bad codec cannot stall it
-  film.addEventListener("canplaythrough", step, {once:true});
+  var filmStepped = false;
+  function filmStep(){ if (filmStepped) return; filmStepped = true; step(); }
+  ["loadeddata","canplay","canplaythrough"].forEach(function(ev){ film.addEventListener(ev, filmStep, {once:true}); });
+  film.preload = "auto"; try{ film.load(); }catch(e){}
+  setTimeout(filmStep, 3500);
   film.addEventListener("error", function(){
     intro.classList.add("novideo");
     if (!splashGone) step();
@@ -1513,6 +1525,8 @@ function startFilm(){
   }, {once:true});
 
   attempt();
+  film.addEventListener("canplay", function(){ if (film.paused) attempt(); }, {once:true});
+  setTimeout(function(){ if (film.paused && !closed){ attempt(); setTimeout(function(){ if (film.paused) blocked(); }, 400); } }, 600);
   setTimeout(reveal, 14000);   // absolute backstop
 }
 
@@ -1526,7 +1540,17 @@ function attempt(){
   film.addEventListener("play", function(){ film.playbackRate = FILM_RATE; }, {once:true});
 }
 
+function tapPrompt(){
+  if (document.getElementById("tapgo") || closed) return;
+  var b = document.createElement("button");
+  b.id = "tapgo"; b.type = "button"; b.textContent = "Toque para começar";
+  b.style.cssText = "position:absolute;left:50%;bottom:14%;transform:translateX(-50%);z-index:5;padding:14px 26px;border:1px solid rgba(255,255,255,.55);border-radius:99px;background:rgba(0,0,0,.45);color:#fff;font:500 14px Inter,sans-serif;letter-spacing:.04em;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)";
+  intro.appendChild(b);
+  b.addEventListener("click", function(){ b.remove(); film.playbackRate = FILM_RATE; film.play().catch(function(){}); });
+  film.addEventListener("playing", function(){ b.remove(); }, {once:true});
+}
 function blocked(){
+  tapPrompt();
   // autoplay refused: the first frame still stands as a poster, and any
   // gesture starts it. Never leave the visitor stranded on it.
   ["pointerdown","keydown","touchstart"].forEach(function(ev){
@@ -1535,7 +1559,7 @@ function blocked(){
       film.play().catch(function(){});
     }, {once:true, passive:true});
   });
-  setTimeout(function(){ if (film.paused) reveal(); }, 2600);
+  setTimeout(function(){ if (film.paused) reveal(); }, 12000);
 }
 
 $("#skip").addEventListener("click", reveal);
