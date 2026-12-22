@@ -107,9 +107,10 @@ a{-webkit-tap-highlight-color:transparent}
 }
 #intro video{
   width:100%; height:100%;
-  object-fit:cover;
-  display:block;
+  object-fit:contain;
+  display:block; position:relative; z-index:1;
 }
+#intro video#filmbg{position:absolute; inset:0; z-index:0; object-fit:cover !important; filter:blur(38px) brightness(.55) saturate(1.2); transform:scale(1.25)}
 #intro .veil{
   position:absolute; inset:0;
   background:#000;
@@ -487,7 +488,9 @@ body.lit #lit{opacity:1; pointer-events:auto}
   object-fit:cover;
   border-radius:2px;
 }
-/* Caption is part of the frame: flush to the photograph, same width. */
+#lit .plate{container-type:inline-size}
+#lit h2,#lit .note{overflow-wrap:anywhere; min-width:0}
+@container (max-width:620px){ #lit .meta{grid-template-columns:1fr !important; gap:10px !important} }
 #lit .meta{
   display:grid;
   grid-template-columns:minmax(0,.78fr) minmax(0,1.22fr);
@@ -778,6 +781,7 @@ input[type=number]{width:90px;padding:8px 12px;border-radius:10px;border:1px sol
 <!-- ============ FILME DE ABERTURA ============ -->
 <div id="intro">
   <div class="fallback"></div>
+  <video id="filmbg" playsinline muted autoplay preload="auto" disablepictureinpicture aria-hidden="true"></video>
   <video id="film" playsinline muted autoplay preload="auto" disablepictureinpicture></video>
   <div class="veil"></div>
   <button class="skip" id="skip">Pular</button>
@@ -928,7 +932,7 @@ var CONFIG = {
   supabase: "https://idiejpihqjercgkbiwme.supabase.co/storage/v1/object/public/site_fotografia/",
   introEye: false,                         // true: abertura com animação de olho (gerada no código); false: usa o vídeo abaixo
   introFilm: "video-h264.mp4",    // vídeo de abertura (nome do arquivo no bucket)
-  introFilmMobile: null,                  // versão vertical 9:16 para celular, ex.: "hero-vertical.mp4"
+  introFilmMobile: "video-h264.mp4",                  // versão vertical 9:16 para celular, ex.: "hero-vertical.mp4"
   introFit: "contain",                    // "contain" mostra o vídeo inteiro; "cover" preenche a tela cortando
   introPos: "50% 50%",                    // parte do vídeo visível: "0% 50%" esquerda, "100% 50%" direita
   introRate: 2,                           // velocidade da abertura
@@ -1436,7 +1440,10 @@ if (hasFilm){
   film.setAttribute("webkit-playsinline", "");
   film.src = INTRO_FILM;
   film.style.objectPosition = CONFIG.introPos;
-  film.style.objectFit = CONFIG.introFit || "contain";
+  film.style.objectFit = CONFIG.introFit === "cover" ? "cover" : "contain";
+  var fbg = document.getElementById("filmbg");
+  if (fbg){ fbg.muted = true; fbg.src = INTRO_FILM; fbg.playbackRate = FILM_RATE; fbg.play().catch(function(){});
+    film.addEventListener("playing", function(){ try{ fbg.currentTime = film.currentTime; }catch(e){} fbg.playbackRate = FILM_RATE; fbg.play().catch(function(){}); }, {once:true}); }
 
   // counts toward the splash either way, so a bad codec cannot stall it
   film.addEventListener("canplaythrough", step, {once:true});
