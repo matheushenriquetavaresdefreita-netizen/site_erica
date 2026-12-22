@@ -1,0 +1,1883 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Paródia da Qualidade • Placar & Votação Ao Vivo</title>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <style>
+    :root {
+      --bg-dark: #06132b;
+      --bg-mid: #0a2458;
+      --bg-light: #103b8c;
+      --gold: #ffcc33;
+      --gold-dark: #d99000;
+      --silver: #e2e8f0;
+      --silver-dark: #94a3b8;
+      --bronze: #e09145;
+      --bronze-dark: #9a4d12;
+      --teal: #00d4b2;
+      --navy: #002347;
+      --card-bg: rgba(8, 22, 52, 0.92);
+      --border-glow: rgba(255, 204, 51, 0.45);
+      --text-main: #f8fafc;
+      --text-muted: #94a3b8;
+      --danger: #ef4444;
+      --success: #10b981;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+    }
+
+    body {
+      background: radial-gradient(circle at 50% 25%, var(--bg-light) 0%, var(--bg-mid) 48%, var(--bg-dark) 100%);
+      color: var(--text-main);
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    /* ================= STAGE BACKGROUND EFFECTS ================= */
+    .stage-bg {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 0;
+      overflow: hidden;
+    }
+
+    .sunburst {
+      position: absolute;
+      top: 38%;
+      left: 50%;
+      width: 180vmax;
+      height: 180vmax;
+      transform: translate(-50%, -50%);
+      background: repeating-conic-gradient(
+        from 0deg,
+        rgba(56, 189, 248, 0.08) 0deg 10deg,
+        transparent 10deg 20deg
+      );
+      animation: spinSlow 65s linear infinite;
+    }
+
+    @keyframes spinSlow {
+      to { transform: translate(-50%, -50%) rotate(360deg); }
+    }
+
+    .spotlight {
+      position: absolute;
+      top: -15%;
+      width: 28vw;
+      height: 135vh;
+      background: linear-gradient(180deg, rgba(255, 255, 255, 0.22) 0%, rgba(56, 189, 248, 0.03) 70%, transparent 100%);
+      clip-path: polygon(45% 0%, 55% 0%, 100% 100%, 0% 100%);
+      transform-origin: 50% 0%;
+      filter: blur(4px);
+    }
+    .spotlight.left { left: 10%; animation: swayLeft 7s ease-in-out infinite alternate; }
+    .spotlight.right { right: 10%; animation: swayRight 8s ease-in-out infinite alternate; }
+
+    @keyframes swayLeft {
+      from { transform: rotate(-18deg); }
+      to { transform: rotate(14deg); }
+    }
+    @keyframes swayRight {
+      from { transform: rotate(18deg); }
+      to { transform: rotate(-14deg); }
+    }
+
+    #confettiCanvas {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 40;
+    }
+
+    /* ================= TOP ADMIN BAR ================= */
+    .admin-topbar {
+      position: relative;
+      z-index: 20;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 10px 18px;
+      background: rgba(3, 10, 26, 0.88);
+      backdrop-filter: blur(10px);
+      border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+    }
+
+    .brand-pill {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 800;
+      font-size: 0.95rem;
+      letter-spacing: 0.4px;
+    }
+
+    .conn-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 0.78rem;
+      font-weight: 700;
+      background: rgba(255, 255, 255, 0.08);
+      border: 1px solid rgba(255, 255, 255, 0.15);
+    }
+    .conn-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #f59e0b;
+    }
+    .conn-badge.online .conn-dot { background: var(--success); box-shadow: 0 0 8px var(--success); }
+    .conn-badge.offline .conn-dot { background: var(--danger); box-shadow: 0 0 8px var(--danger); }
+
+    .nav-tabs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .tab-btn {
+      background: rgba(255, 255, 255, 0.08);
+      color: #e2e8f0;
+      border: 1px solid rgba(255, 255, 255, 0.15);
+      padding: 7px 13px;
+      border-radius: 10px;
+      font-weight: 700;
+      font-size: 0.85rem;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+    .tab-btn:hover { background: rgba(255, 255, 255, 0.16); }
+    .tab-btn.active {
+      background: linear-gradient(135deg, #ffd84d, #f59e0b);
+      color: #1e1b08;
+      border-color: #fff3b0;
+      box-shadow: 0 0 14px rgba(245, 158, 11, 0.45);
+    }
+
+    .btn-reveal {
+      background: linear-gradient(135deg, #00d4b2, #0284c7);
+      color: #031525;
+      border: none;
+      padding: 8px 15px;
+      border-radius: 10px;
+      font-weight: 900;
+      font-size: 0.85rem;
+      cursor: pointer;
+      box-shadow: 0 0 16px rgba(0, 212, 178, 0.45);
+      transition: transform 0.18s;
+    }
+    .btn-reveal:hover { transform: scale(1.04); }
+
+    /* ================= VIEWS CONTAINER ================= */
+    .view-section {
+      position: relative;
+      z-index: 10;
+      display: none;
+      padding: 16px;
+      max-width: 1280px;
+      margin: 0 auto;
+    }
+    .view-section.active { display: block; }
+
+    /* ================= BROADWAY MARQUEE HEADER ================= */
+    .marquee-wrap {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      margin: 4px auto 18px;
+      position: relative;
+    }
+
+    .crown-top {
+      font-size: 2.2rem;
+      filter: drop-shadow(0 4px 10px rgba(255, 204, 51, 0.75));
+      margin-bottom: -10px;
+      z-index: 2;
+    }
+
+    .marquee-board {
+      position: relative;
+      background: linear-gradient(180deg, #b91c1c 0%, #7f1d1d 100%);
+      border: 6px solid #fbbf24;
+      border-radius: 28px;
+      padding: 16px 38px 20px;
+      text-align: center;
+      box-shadow:
+        0 0 0 4px #92400e,
+        0 14px 35px rgba(0, 0, 0, 0.65),
+        inset 0 0 24px rgba(255, 204, 51, 0.45);
+      max-width: 720px;
+      width: 95%;
+    }
+
+    .marquee-bulbs {
+      position: absolute;
+      inset: -5px;
+      border-radius: 26px;
+      border: 4px dotted #fef08a;
+      pointer-events: none;
+      animation: bulbFlash 1.1s steps(2, start) infinite;
+    }
+    @keyframes bulbFlash {
+      0% { opacity: 1; filter: drop-shadow(0 0 6px #fef08a); }
+      50% { opacity: 0.55; filter: none; }
+    }
+
+    .marquee-sub {
+      display: inline-block;
+      background: #0f2964;
+      color: #ffffff;
+      font-weight: 900;
+      font-size: clamp(0.95rem, 2.2vw, 1.35rem);
+      padding: 4px 20px;
+      border-radius: 999px;
+      border: 2px solid #93c5fd;
+      letter-spacing: 1px;
+      text-transform: uppercase;
+      margin-bottom: 4px;
+    }
+
+    .marquee-title {
+      font-size: clamp(2rem, 5.2vw, 3.6rem);
+      font-weight: 900;
+      line-height: 1;
+      letter-spacing: 2px;
+      background: linear-gradient(180deg, #fffbeb 0%, #fde047 45%, #f59e0b 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      filter: drop-shadow(0 4px 0 #78350f) drop-shadow(0 8px 14px rgba(0,0,0,0.6));
+      text-transform: uppercase;
+    }
+
+    .marquee-ribbon {
+      margin-top: 8px;
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      background: linear-gradient(180deg, #07193d, #0f3278);
+      border: 3px solid #fbbf24;
+      padding: 5px 24px;
+      border-radius: 999px;
+      font-weight: 900;
+      font-size: clamp(0.85rem, 1.8vw, 1.1rem);
+      color: #fff;
+      letter-spacing: 1.5px;
+    }
+
+    /* ================= STAGE PODIUM LAYOUT ================= */
+    .stage-arena {
+      display: grid;
+      grid-template-columns: 160px 1fr 160px;
+      align-items: end;
+      gap: 12px;
+      margin-top: 10px;
+    }
+
+    .mascot-box, .trophy-box {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: flex-end;
+      padding-bottom: 16px;
+    }
+
+    .mascot-svg {
+      width: 145px;
+      height: auto;
+      animation: mascotBounce 2.6s ease-in-out infinite;
+      filter: drop-shadow(0 12px 18px rgba(0,0,0,0.55));
+    }
+    @keyframes mascotBounce {
+      0%, 100% { transform: translateY(0) rotate(-2deg); }
+      50% { transform: translateY(-12px) rotate(3deg); }
+    }
+
+    .trophy-svg {
+      width: 140px;
+      height: auto;
+      filter: drop-shadow(0 0 22px rgba(255, 204, 51, 0.65));
+      animation: trophyGlow 3s ease-in-out infinite alternate;
+    }
+    @keyframes trophyGlow {
+      from { transform: scale(1); }
+      to { transform: scale(1.05); }
+    }
+
+    .podium-grid {
+      display: grid;
+      grid-template-columns: 1fr 1.16fr 1fr;
+      align-items: end;
+      gap: 14px;
+    }
+
+    .podium-col {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      transition: transform 0.55s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+
+    .podium-col.bump {
+      animation: podiumPop 0.65s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+    @keyframes podiumPop {
+      0% { transform: scale(0.94) translateY(10px); }
+      55% { transform: scale(1.05) translateY(-8px); }
+      100% { transform: scale(1) translateY(0); }
+    }
+
+    .medal-badge {
+      width: 74px;
+      height: 74px;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 1.85rem;
+      font-weight: 900;
+      margin-bottom: -14px;
+      z-index: 3;
+      box-shadow: 0 8px 18px rgba(0,0,0,0.55), inset 0 3px 6px rgba(255,255,255,0.7);
+      border: 4px solid #fff;
+    }
+    .rank-1 .medal-badge {
+      width: 88px;
+      height: 88px;
+      font-size: 2.2rem;
+      background: radial-gradient(circle at 30% 30%, #fef08a, #f59e0b 70%, #b45309);
+      color: #451a03;
+      border-color: #fef9c3;
+    }
+    .rank-2 .medal-badge {
+      background: radial-gradient(circle at 30% 30%, #ffffff, #cbd5e1 70%, #64748b);
+      color: #0f172a;
+    }
+    .rank-3 .medal-badge {
+      background: radial-gradient(circle at 30% 30%, #fed7aa, #d97706 70%, #7c2d12);
+      color: #fff7ed;
+    }
+
+    .pedestal-body {
+      width: 100%;
+      border-radius: 18px 18px 8px 8px;
+      padding: 24px 14px 18px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: space-between;
+      box-shadow: 0 16px 32px rgba(0,0,0,0.6), inset 0 2px 4px rgba(255,255,255,0.5);
+      border: 3px solid rgba(255,255,255,0.45);
+    }
+
+    .rank-1 .pedestal-body {
+      min-height: 255px;
+      background: linear-gradient(180deg, #fde047 0%, #f59e0b 55%, #b45309 100%);
+      border-color: #fef08a;
+    }
+    .rank-2 .pedestal-body {
+      min-height: 205px;
+      background: linear-gradient(180deg, #f1f5f9 0%, #94a3b8 55%, #475569 100%);
+    }
+    .rank-3 .pedestal-body {
+      min-height: 175px;
+      background: linear-gradient(180deg, #fdba74 0%, #c2410c 60%, #7c2d12 100%);
+    }
+
+    .team-name-plate {
+      width: 100%;
+      background: #06183d;
+      color: #ffffff;
+      text-align: center;
+      padding: 8px 10px;
+      border-radius: 10px;
+      font-weight: 900;
+      font-size: clamp(0.95rem, 1.6vw, 1.25rem);
+      letter-spacing: 0.5px;
+      border: 2px solid rgba(255,255,255,0.28);
+      text-transform: uppercase;
+      word-break: break-word;
+    }
+
+    .score-screen {
+      width: 100%;
+      margin-top: 12px;
+      background: #fefce8;
+      color: #0f172a;
+      border-radius: 14px;
+      padding: 14px 10px;
+      text-align: center;
+      box-shadow: inset 0 3px 8px rgba(0,0,0,0.25);
+      border: 3px solid rgba(15, 23, 42, 0.25);
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .score-value {
+      font-size: clamp(1.8rem, 3.3vw, 2.8rem);
+      font-weight: 900;
+      line-height: 1.05;
+      color: #07193d;
+    }
+    .rank-1 .score-value { font-size: clamp(2.1rem, 3.8vw, 3.3rem); color: #92400e; }
+
+    .score-unit {
+      font-size: 0.82rem;
+      font-weight: 800;
+      text-transform: uppercase;
+      color: #475569;
+      margin-top: 2px;
+    }
+
+    .score-meta {
+      font-size: 0.74rem;
+      font-weight: 700;
+      color: #0284c7;
+      margin-top: 5px;
+    }
+
+    .stage-footer-banner {
+      margin: 18px auto 6px;
+      max-width: 780px;
+      background: linear-gradient(90deg, #04122e, #0c2d6b, #04122e);
+      border: 3px solid #fbbf24;
+      border-radius: 999px;
+      padding: 10px 24px;
+      text-align: center;
+      font-weight: 900;
+      font-size: clamp(0.9rem, 1.7vw, 1.15rem);
+      color: #fde047;
+      letter-spacing: 1px;
+      box-shadow: 0 8px 22px rgba(0,0,0,0.5);
+    }
+
+    /* ================= ADMIN & JUDGE CARDS ================= */
+    .panel-card {
+      background: var(--card-bg);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      border-radius: 18px;
+      padding: 20px;
+      margin-bottom: 18px;
+      box-shadow: 0 12px 30px rgba(0, 0, 0, 0.45);
+    }
+
+    .panel-header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 16px;
+      padding-bottom: 12px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+    }
+
+    .panel-title {
+      font-size: 1.25rem;
+      font-weight: 800;
+      color: #fde047;
+    }
+
+    .grid-2 {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(310px, 1fr));
+      gap: 16px;
+    }
+
+    .form-group {
+      margin-bottom: 12px;
+    }
+    .form-group label {
+      display: block;
+      font-size: 0.82rem;
+      font-weight: 700;
+      color: #cbd5e1;
+      margin-bottom: 5px;
+    }
+
+    .input-ctrl {
+      width: 100%;
+      padding: 10px 12px;
+      border-radius: 10px;
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      background: rgba(3, 12, 30, 0.85);
+      color: #fff;
+      font-size: 0.95rem;
+    }
+    .input-ctrl:focus {
+      outline: none;
+      border-color: var(--teal);
+      box-shadow: 0 0 0 3px rgba(0, 212, 178, 0.2);
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      padding: 9px 15px;
+      border-radius: 10px;
+      font-weight: 700;
+      font-size: 0.88rem;
+      border: none;
+      cursor: pointer;
+      transition: all 0.18s;
+    }
+    .btn:active { transform: scale(0.97); }
+    .btn-primary { background: var(--teal); color: #022c22; }
+    .btn-primary:hover { filter: brightness(1.08); }
+    .btn-gold { background: linear-gradient(135deg, #fde047, #f59e0b); color: #1c1917; }
+    .btn-secondary { background: rgba(255,255,255,0.12); color: #fff; border: 1px solid rgba(255,255,255,0.18); }
+    .btn-danger { background: rgba(239, 68, 68, 0.2); color: #fca5a5; border: 1px solid rgba(239, 68, 68, 0.4); }
+    .btn-sm { padding: 6px 10px; font-size: 0.8rem; }
+
+    /* ================= TABLES ================= */
+    .table-wrap {
+      overflow-x: auto;
+      border-radius: 12px;
+      border: 1px solid rgba(255,255,255,0.12);
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.88rem;
+    }
+    th, td {
+      padding: 10px 12px;
+      text-align: left;
+      border-bottom: 1px solid rgba(255,255,255,0.08);
+    }
+    th {
+      background: rgba(0, 35, 71, 0.9);
+      color: #fde047;
+      font-weight: 800;
+      white-space: nowrap;
+    }
+    tr:hover td { background: rgba(255,255,255,0.03); }
+
+    .status-pill {
+      display: inline-block;
+      padding: 3px 9px;
+      border-radius: 999px;
+      font-size: 0.76rem;
+      font-weight: 800;
+    }
+    .status-done { background: rgba(16, 185, 129, 0.22); color: #6ee7b7; border: 1px solid rgba(16, 185, 129, 0.45); }
+    .status-wait { background: rgba(245, 158, 11, 0.2); color: #fcd34d; border: 1px solid rgba(245, 158, 11, 0.4); }
+
+    /* ================= JUDGE EXCLUSIVE INTERFACE ================= */
+    .judge-shell {
+      max-width: 680px;
+      margin: 0 auto;
+      padding: 14px 14px 44px;
+      position: relative;
+      z-index: 10;
+    }
+
+    .judge-hero {
+      background: linear-gradient(135deg, #002347, #0c357a);
+      border: 2px solid var(--gold);
+      border-radius: 18px;
+      padding: 18px;
+      margin-bottom: 16px;
+      box-shadow: 0 10px 26px rgba(0,0,0,0.5);
+    }
+
+    .judge-team-card {
+      background: rgba(6, 20, 48, 0.95);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      border-radius: 18px;
+      padding: 18px;
+      margin-bottom: 16px;
+      box-shadow: 0 8px 24px rgba(0,0,0,0.4);
+    }
+    .judge-team-card.submitted {
+      border-color: rgba(16, 185, 129, 0.55);
+    }
+
+    .crit-row {
+      background: rgba(255, 255, 255, 0.04);
+      border-radius: 12px;
+      padding: 11px 12px;
+      margin-bottom: 10px;
+    }
+    .crit-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 6px;
+      gap: 8px;
+    }
+    .crit-name {
+      font-weight: 700;
+      font-size: 0.92rem;
+    }
+    .crit-max {
+      font-size: 0.78rem;
+      color: var(--teal);
+      font-weight: 800;
+    }
+    .crit-controls {
+      display: grid;
+      grid-template-columns: 1fr 78px;
+      align-items: center;
+      gap: 12px;
+    }
+    input[type="range"] {
+      width: 100%;
+      accent-color: var(--teal);
+      height: 6px;
+      cursor: pointer;
+    }
+    .num-box {
+      width: 78px;
+      padding: 7px 6px;
+      text-align: center;
+      font-weight: 900;
+      font-size: 1rem;
+      border-radius: 8px;
+      border: 1px solid rgba(255,255,255,0.28);
+      background: #030e24;
+      color: #fde047;
+    }
+
+    /* ================= CHAMPION REVEAL OVERLAY ================= */
+    .reveal-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 50;
+      background: radial-gradient(circle at center, rgba(16, 59, 140, 0.97) 0%, rgba(3, 10, 28, 0.99) 100%);
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+      text-align: center;
+    }
+    .reveal-overlay.active { display: flex; }
+
+    .reveal-card {
+      max-width: 760px;
+      width: 100%;
+      background: linear-gradient(180deg, #09204d, #041029);
+      border: 5px solid #fbbf24;
+      border-radius: 28px;
+      padding: 36px 24px;
+      box-shadow: 0 0 60px rgba(251, 191, 36, 0.55);
+      animation: zoomReveal 0.85s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+    @keyframes zoomReveal {
+      from { transform: scale(0.45); opacity: 0; }
+      to { transform: scale(1); opacity: 1; }
+    }
+
+    .toast {
+      position: fixed;
+      bottom: 20px;
+      right: 20px;
+      z-index: 60;
+      background: #0f172a;
+      color: #fff;
+      border-left: 4px solid var(--teal);
+      padding: 12px 18px;
+      border-radius: 10px;
+      box-shadow: 0 10px 25px rgba(0,0,0,0.55);
+      font-weight: 700;
+      font-size: 0.9rem;
+      transform: translateY(120px);
+      opacity: 0;
+      transition: all 0.3s ease;
+    }
+    .toast.show { transform: translateY(0); opacity: 1; }
+
+    @media (max-width: 860px) {
+      .stage-arena { grid-template-columns: 1fr; }
+      .mascot-box, .trophy-box { display: none; }
+      .podium-grid { gap: 8px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="stage-bg">
+    <div class="sunburst"></div>
+    <div class="spotlight left"></div>
+    <div class="spotlight right"></div>
+  </div>
+  <canvas id="confettiCanvas"></canvas>
+
+  <!-- ==================== ADMIN TOP BAR (HIDDEN IN JUDGE MODE) ==================== -->
+  <header class="admin-topbar" id="adminTopbar">
+    <div class="brand-pill">
+      <span>🎤 PARÓDIA DA QUALIDADE</span>
+      <span class="conn-badge" id="adminConnBadge">
+        <span class="conn-dot"></span>
+        <span id="adminConnText">Conectando Supabase...</span>
+      </span>
+      <span class="conn-badge" id="evalProgressBadge">Avaliações: 0 / 12</span>
+    </div>
+
+    <nav class="nav-tabs">
+      <button class="tab-btn active" data-tab="viewStage" onclick="switchTab('viewStage')">🏆 Placar Animado</button>
+      <button class="tab-btn" data-tab="viewAudit" onclick="switchTab('viewAudit')">📋 Notas por Jurado</button>
+      <button class="tab-btn" data-tab="viewManage" onclick="switchTab('viewManage')">⚙️ Jurados, Links & Supabase</button>
+    </nav>
+
+    <div style="display:flex; gap:8px;">
+      <button class="btn btn-secondary btn-sm" onclick="fetchAllVotes(true)" title="Forçar atualização">🔄 Sincronizar</button>
+      <button class="btn-reveal" onclick="openReveal()">🎉 Revelar Campeã</button>
+    </div>
+  </header>
+
+  <!-- ==================== VIEW 1: ANIMATED SCOREBOARD STAGE ==================== -->
+  <main class="view-section active" id="viewStage">
+    <div class="marquee-wrap">
+      <div class="crown-top">👑</div>
+      <div class="marquee-board">
+        <div class="marquee-bulbs"></div>
+        <div class="marquee-sub">Paródia da</div>
+        <div class="marquee-title">QUALIDADE</div>
+        <div class="marquee-ribbon">★ PLACAR GERAL AO VIVO ★</div>
+      </div>
+    </div>
+
+    <div class="stage-arena">
+      <!-- Mascot SVG -->
+      <div class="mascot-box">
+        <svg class="mascot-svg" viewBox="0 0 180 220" xmlns="http://www.w3.org/2000/svg">
+          <ellipse cx="90" cy="208" rx="45" ry="9" fill="rgba(0,0,0,0.45)"/>
+          <rect x="64" y="148" width="16" height="42" rx="8" fill="#1e293b"/>
+          <rect x="100" y="148" width="16" height="42" rx="8" fill="#1e293b"/>
+          <rect x="54" y="182" width="30" height="16" rx="8" fill="#ffffff" stroke="#0f172a" stroke-width="3"/>
+          <rect x="96" y="182" width="30" height="16" rx="8" fill="#ffffff" stroke="#0f172a" stroke-width="3"/>
+          <rect x="52" y="95" width="76" height="62" rx="18" fill="#0284c7" stroke="#0f172a" stroke-width="4"/>
+          <circle cx="90" cy="126" r="18" fill="#ffffff"/>
+          <path d="M81 126 L88 133 L101 119" stroke="#0284c7" stroke-width="5" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+          <rect x="46" y="22" width="88" height="78" rx="34" fill="#e2e8f0" stroke="#0f172a" stroke-width="4"/>
+          <path d="M48 54 H132" stroke="#64748b" stroke-width="4"/>
+          <rect x="55" y="42" width="32" height="18" rx="4" fill="#0f172a"/>
+          <rect x="93" y="42" width="32" height="18" rx="4" fill="#0f172a"/>
+          <line x1="87" y1="48" x2="93" y2="48" stroke="#0f172a" stroke-width="4"/>
+          <path d="M72 72 Q90 88 108 72 Z" fill="#ef4444" stroke="#0f172a" stroke-width="3"/>
+          <path d="M24 72 Q40 95 54 106" stroke="#fde047" stroke-width="11" stroke-linecap="round" fill="none"/>
+          <circle cx="22" cy="68" r="11" fill="#ffffff" stroke="#0f172a" stroke-width="3"/>
+          <path d="M126 106 Q142 98 154 84" stroke="#fde047" stroke-width="11" stroke-linecap="round" fill="none"/>
+          <circle cx="158" cy="78" r="12" fill="#334155" stroke="#0f172a" stroke-width="3"/>
+        </svg>
+      </div>
+
+      <!-- 3-Place Podium -->
+      <div class="podium-grid">
+        <!-- 2nd Place (Left) -->
+        <div class="podium-col rank-2" id="podium-2">
+          <div class="medal-badge">2º</div>
+          <div class="pedestal-body">
+            <div class="team-name-plate" id="name-2">Aguardando</div>
+            <div class="score-screen">
+              <div class="score-value" id="pts-2">00,0</div>
+              <div class="score-unit">pontos</div>
+              <div class="score-meta" id="meta-2">0 jurados</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 1st Place (Center) -->
+        <div class="podium-col rank-1" id="podium-1">
+          <div class="medal-badge">1º</div>
+          <div class="pedestal-body">
+            <div class="team-name-plate" id="name-1">Aguardando</div>
+            <div class="score-screen">
+              <div class="score-value" id="pts-1">00,0</div>
+              <div class="score-unit">pontos</div>
+              <div class="score-meta" id="meta-1">0 jurados</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 3rd Place (Right) -->
+        <div class="podium-col rank-3" id="podium-3">
+          <div class="medal-badge">3º</div>
+          <div class="pedestal-body">
+            <div class="team-name-plate" id="name-3">Aguardando</div>
+            <div class="score-screen">
+              <div class="score-value" id="pts-3">00,0</div>
+              <div class="score-unit">pontos</div>
+              <div class="score-meta" id="meta-3">0 jurados</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Trophy SVG -->
+      <div class="trophy-box">
+        <svg class="trophy-svg" viewBox="0 0 180 220" xmlns="http://www.w3.org/2000/svg">
+          <ellipse cx="90" cy="206" rx="52" ry="10" fill="rgba(0,0,0,0.45)"/>
+          <rect x="48" y="176" width="84" height="24" rx="6" fill="#1e293b" stroke="#fbbf24" stroke-width="3"/>
+          <rect x="64" y="164" width="52" height="14" rx="4" fill="#f59e0b"/>
+          <rect x="81" y="118" width="18" height="48" fill="#fbbf24"/>
+          <path d="M44 46 C16 46, 16 98, 52 104" fill="none" stroke="#fbbf24" stroke-width="10" stroke-linecap="round"/>
+          <path d="M136 46 C164 46, 164 98, 128 104" fill="none" stroke="#fbbf24" stroke-width="10" stroke-linecap="round"/>
+          <path d="M42 32 H138 L126 102 C122 124, 58 124, 54 102 Z" fill="#facc15" stroke="#b45309" stroke-width="4"/>
+          <circle cx="90" cy="74" r="22" fill="#fef08a" stroke="#b45309" stroke-width="3"/>
+          <path d="M80 74 L87 82 L102 66" stroke="#b45309" stroke-width="5" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+      </div>
+    </div>
+
+    <div class="stage-footer-banner" id="stageStatusBanner">
+      QUALIDADE TAMBÉM SE CANTA! • AGUARDANDO NOTAS DOS JURADOS
+    </div>
+  </main>
+
+  <!-- ==================== VIEW 2: ADMIN AUDIT & CRITERIA BREAKDOWN ==================== -->
+  <section class="view-section" id="viewAudit">
+    <div class="panel-card">
+      <div class="panel-header">
+        <div>
+          <div class="panel-title">📊 Consolidado Oficial por Equipe (Média dos Critérios)</div>
+          <div style="font-size:0.84rem; color:var(--text-muted);">Cálculo automático em tempo real conforme os votos chegam do Supabase</div>
+        </div>
+        <label style="display:flex; align-items:center; gap:8px; font-size:0.85rem; font-weight:700; cursor:pointer;">
+          <input type="checkbox" id="strictModeChk" onchange="recomputeAndRender()" />
+          Exigir todos os jurados para exibir pontuação no pódio
+        </label>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Pos.</th>
+              <th>Equipe</th>
+              <th>Criatividade (/25)</th>
+              <th>Tema (/25)</th>
+              <th>Participação (/20)</th>
+              <th>Apresentação (/20)</th>
+              <th>Animação (/10)</th>
+              <th>TOTAL (/100)</th>
+              <th>Jurados</th>
+            </tr>
+          </thead>
+          <tbody id="summaryTableBody"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="panel-card">
+      <div class="panel-header">
+        <div>
+          <div class="panel-title">🧾 Auditoria Individual — Notas Lançadas por Cada Jurado</div>
+          <div style="font-size:0.84rem; color:var(--text-muted);">Apenas o administrador visualiza este detalhamento</div>
+        </div>
+        <button class="btn btn-danger btn-sm" onclick="clearAllVotes()">🗑️ Zerar Todos os Votos da Sala</button>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Jurado</th>
+              <th>Equipe</th>
+              <th>Criatividade</th>
+              <th>Tema</th>
+              <th>Participação</th>
+              <th>Apresentação</th>
+              <th>Animação</th>
+              <th>Total</th>
+              <th>Status</th>
+            </tr>
+          </thead>
+          <tbody id="auditTableBody"></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== VIEW 3: MANAGE JUDGES, TEAMS, LINKS & SUPABASE ==================== -->
+  <section class="view-section" id="viewManage">
+    <div class="panel-card">
+      <div class="panel-header">
+        <div>
+          <div class="panel-title">🔌 Conexão Supabase Postgres Realtime</div>
+          <div style="font-size:0.84rem; color:var(--text-muted);">Cole a URL e a Anon Key do seu projeto Supabase (elas também são embutidas automaticamente nos links dos jurados!)</div>
+        </div>
+      </div>
+
+      <div class="grid-2">
+        <div class="form-group">
+          <label>Supabase Project URL (ex.: https://xyz.supabase.co)</label>
+          <input type="text" class="input-ctrl" id="sbUrlInput" placeholder="https://seu-projeto.supabase.co" />
+        </div>
+        <div class="form-group">
+          <label>Supabase Anon Public Key</label>
+          <input type="text" class="input-ctrl" id="sbKeyInput" placeholder="eyJhbGciOiJIUzI1NiIsInR5cCI6..." />
+        </div>
+      </div>
+
+      <div style="display:flex; flex-wrap:wrap; gap:10px; align-items:end;">
+        <div class="form-group" style="margin-bottom:0; min-width:220px;">
+          <label>Código da Sala / Evento</label>
+          <input type="text" class="input-ctrl" id="roomInput" value="parodia-qualidade-2026" />
+        </div>
+        <button class="btn btn-primary" onclick="saveSupabaseConfig()">💾 Salvar & Conectar Realtime</button>
+        <button class="btn btn-secondary" onclick="toggleSqlModal()">📄 Ver SQL da Tabela Supabase</button>
+      </div>
+
+      <div id="sqlBox" style="display:none; margin-top:14px; background:#020817; padding:14px; border-radius:12px; border:1px solid #334155;">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+          <strong style="color:#38bdf8; font-size:0.85rem;">Execute este SQL no SQL Editor do seu Supabase:</strong>
+          <button class="btn btn-secondary btn-sm" onclick="copySql()">📋 Copiar SQL</button>
+        </div>
+        <pre id="sqlCode" style="font-size:0.78rem; color:#e2e8f0; overflow-x:auto; line-height:1.45;">create table if not exists public.votos_parodia (
+  id text primary key,
+  sala text not null,
+  jurado_id text not null,
+  jurado_nome text not null,
+  equipe_id text not null,
+  equipe_nome text not null,
+  criatividade numeric(5,2) not null default 0,
+  tema numeric(5,2) not null default 0,
+  participacao numeric(5,2) not null default 0,
+  apresentacao numeric(5,2) not null default 0,
+  animacao numeric(5,2) not null default 0,
+  total numeric(6,2) not null default 0,
+  atualizado_em timestamptz not null default now()
+);
+
+alter table public.votos_parodia enable row level security;
+
+create policy "Acesso publico leitura" on public.votos_parodia
+  for select using (true);
+
+create policy "Acesso publico insercao" on public.votos_parodia
+  for insert with check (true);
+
+create policy "Acesso publico atualizacao" on public.votos_parodia
+  for update using (true);
+
+create policy "Acesso publico exclusao" on public.votos_parodia
+  for delete using (true);
+
+alter publication supabase_realtime add table public.votos_parodia;</pre>
+      </div>
+    </div>
+
+    <div class="grid-2">
+      <!-- Manage Judges & Individual Links -->
+      <div class="panel-card">
+        <div class="panel-header">
+          <div class="panel-title">🧑‍⚖️ Jurados & Links Exclusivos</div>
+        </div>
+        <div style="display:flex; gap:8px; margin-bottom:14px;">
+          <input type="text" class="input-ctrl" id="newJudgeName" placeholder="Nome do novo jurado..." />
+          <button class="btn btn-primary" onclick="addJudge()">+ Adicionar</button>
+        </div>
+        <div id="judgesManageList"></div>
+      </div>
+
+      <!-- Manage Teams -->
+      <div class="panel-card">
+        <div class="panel-header">
+          <div class="panel-title">🎵 Equipes Participantes</div>
+        </div>
+        <div style="display:flex; gap:8px; margin-bottom:14px;">
+          <input type="text" class="input-ctrl" id="newTeamName" placeholder="Nome da nova equipe..." />
+          <button class="btn btn-primary" onclick="addTeam()">+ Adicionar</button>
+        </div>
+        <div id="teamsManageList"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== JUDGE EXCLUSIVE VIEW (?jurado=...) ==================== -->
+  <main class="judge-shell" id="judgeExclusiveView" style="display:none;">
+    <div class="judge-hero">
+      <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
+        <span style="font-size:0.78rem; font-weight:800; color:var(--gold); letter-spacing:1px;">🎤 PARÓDIA DA QUALIDADE • CÉDULA OFICIAL</span>
+        <span class="conn-badge" id="judgeConnBadge">
+          <span class="conn-dot"></span>
+          <span id="judgeConnText">Conectando...</span>
+        </span>
+      </div>
+      <h1 style="font-size:1.45rem; margin-top:8px;" id="judgeHeaderName">Jurado</h1>
+      <p style="font-size:0.86rem; color:#cbd5e1; margin-top:4px;">
+        Avalie os <strong>5 critérios</strong> de cada equipe e toque em <strong>🚀 Lançar Nota</strong> para computar em tempo real no placar.
+      </p>
+      <div style="margin-top:12px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+        <span class="status-pill status-wait" id="judgeProgressPill">0 de 3 equipes lançadas</span>
+        <button class="btn btn-gold btn-sm" onclick="submitAllJudgeTeams()">⚡ Lançar Todas as Equipes</button>
+      </div>
+    </div>
+
+    <div id="judgeTeamsContainer"></div>
+  </main>
+
+  <!-- ==================== GRAND CHAMPION REVEAL MODAL ==================== -->
+  <div class="reveal-overlay" id="revealOverlay">
+    <div class="reveal-card">
+      <div style="font-size:3.5rem; margin-bottom:8px;">🏆</div>
+      <div style="font-size:1.15rem; font-weight:900; color:#38bdf8; letter-spacing:2px;" id="revealSubtitle">
+        E A GRANDE CAMPEÃ É...
+      </div>
+      <div style="font-size:clamp(2rem, 5vw, 3.6rem); font-weight:900; color:#fde047; margin:14px 0; text-shadow:0 4px 16px rgba(0,0,0,0.6);" id="revealWinnerName">
+        EQUIPE 1
+      </div>
+      <div style="display:inline-block; background:#fefce8; color:#0f172a; font-weight:900; font-size:1.65rem; padding:10px 28px; border-radius:999px; border:4px solid #f59e0b;" id="revealWinnerScore">
+        00,0 PONTOS
+      </div>
+      <div style="margin-top:26px;">
+        <button class="btn btn-secondary" onclick="closeReveal()">✖ Voltar ao Placar Geral</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toastBox"></div>
+
+  <script>
+    /* ==========================================================================
+       1. EMBEDDED DEFAULT CONFIG (OPTIONAL: PASTE YOUR SUPABASE KEYS HERE ONCE)
+       ========================================================================== */
+    const DEFAULT_SUPABASE_URL = "";
+    const DEFAULT_SUPABASE_ANON_KEY = "";
+
+    const CRITERIA = [
+      { key: "criatividade", label: "Criatividade e letra", max: 25 },
+      { key: "tema", label: "Relação com o tema Qualidade", max: 25 },
+      { key: "participacao", label: "Participação da equipe", max: 20 },
+      { key: "apresentacao", label: "Apresentação e ritmo", max: 20 },
+      { key: "animacao", label: "Animação e interação", max: 10 }
+    ];
+
+    let state = {
+      sbUrl: "",
+      sbKey: "",
+      sala: "parodia-qualidade-2026",
+      judges: [
+        { id: "j1", name: "Jurado 1" },
+        { id: "j2", name: "Jurado 2" },
+        { id: "j3", name: "Jurado 3" },
+        { id: "j4", name: "Jurado 4" }
+      ],
+      teams: [
+        { id: "e1", name: "Equipe 1" },
+        { id: "e2", name: "Equipe 2" },
+        { id: "e3", name: "Equipe 3" }
+      ],
+      votes: {}, // key: `${juradoId}__${equipeId}` -> vote object
+      drafts: {} // local form buffer for judge
+    };
+
+    let supabaseClient = null;
+    let realtimeChannel = null;
+    let activeJudgeId = null;
+    let lastTopOrder = [];
+
+    /* ==========================================================================
+       2. INITIALIZATION & URL PARAMETER ROUTING
+       ========================================================================== */
+    window.addEventListener("DOMContentLoaded", () => {
+      initConfettiCanvas();
+      loadConfigFromUrlAndStorage();
+
+      const params = new URLSearchParams(window.location.search);
+      activeJudgeId = params.get("jurado");
+
+      if (activeJudgeId) {
+        // Strict Judge Mode: hide all admin UI
+        document.getElementById("adminTopbar").style.display = "none";
+        document.getElementById("viewStage").style.display = "none";
+        document.getElementById("viewAudit").style.display = "none";
+        document.getElementById("viewManage").style.display = "none";
+        document.getElementById("judgeExclusiveView").style.display = "block";
+        renderJudgeInterface();
+      } else {
+        // Admin Mode
+        document.getElementById("sbUrlInput").value = state.sbUrl;
+        document.getElementById("sbKeyInput").value = state.sbKey;
+        document.getElementById("roomInput").value = state.sala;
+        renderManageLists();
+        recomputeAndRender();
+      }
+
+      connectSupabase();
+    });
+
+    function loadConfigFromUrlAndStorage() {
+      const saved = localStorage.getItem("parodia_sb_state_v1");
+      if (saved) {
+        try {
+          const parsed = JSON.parse(saved);
+          state = { ...state, ...parsed };
+        } catch (e) {}
+      }
+
+      if (!state.sbUrl && DEFAULT_SUPABASE_URL) state.sbUrl = DEFAULT_SUPABASE_URL;
+      if (!state.sbKey && DEFAULT_SUPABASE_ANON_KEY) state.sbKey = DEFAULT_SUPABASE_ANON_KEY;
+
+      const params = new URLSearchParams(window.location.search);
+      if (params.get("sala")) state.sala = params.get("sala");
+      if (params.get("u")) state.sbUrl = decodeURIComponent(params.get("u"));
+      if (params.get("k")) state.sbKey = decodeURIComponent(params.get("k"));
+
+      // Decode shared roster payload if present in judge link
+      if (params.get("cfg")) {
+        try {
+          const decoded = JSON.parse(decodeURIComponent(escape(atob(params.get("cfg")))));
+          if (Array.isArray(decoded.j) && decoded.j.length) state.judges = decoded.j;
+          if (Array.isArray(decoded.t) && decoded.t.length) state.teams = decoded.t;
+        } catch (e) {}
+      }
+    }
+
+    function persistLocalState() {
+      localStorage.setItem("parodia_sb_state_v1", JSON.stringify({
+        sbUrl: state.sbUrl,
+        sbKey: state.sbKey,
+        sala: state.sala,
+        judges: state.judges,
+        teams: state.teams,
+        votes: state.votes
+      }));
+    }
+
+    /* ==========================================================================
+       3. SUPABASE POSTGRES REALTIME CONNECTION
+       ========================================================================== */
+    async function connectSupabase() {
+      if (!state.sbUrl || !state.sbKey) {
+        updateConnStatus(false, "Configure URL e Key na aba ⚙️");
+        return;
+      }
+
+      try {
+        if (realtimeChannel && supabaseClient) {
+          await supabaseClient.removeChannel(realtimeChannel);
+        }
+
+        supabaseClient = window.supabase.createClient(state.sbUrl.trim(), state.sbKey.trim());
+        await fetchAllVotes(false);
+
+        realtimeChannel = supabaseClient
+          .channel(`parodia-room-${state.sala}`)
+          .on(
+            "postgres_changes",
+            {
+              event: "*",
+              schema: "public",
+              table: "votos_parodia",
+              filter: `sala=eq.${state.sala}`
+            },
+            (payload) => {
+              if (payload.eventType === "DELETE") {
+                const oldId = payload.old?.id;
+                if (oldId) {
+                  const suffix = oldId.replace(`${state.sala}__`, "");
+                  delete state.votes[suffix];
+                }
+              } else if (payload.new) {
+                const row = payload.new;
+                const key = `${row.jurado_id}__${row.equipe_id}`;
+                state.votes[key] = row;
+              }
+              persistLocalState();
+              if (activeJudgeId) {
+                renderJudgeInterface();
+              } else {
+                recomputeAndRender(true);
+              }
+            }
+          )
+          .subscribe((status) => {
+            if (status === "SUBSCRIBED") {
+              updateConnStatus(true, "Supabase Realtime Ao Vivo");
+            } else if (status === "CHANNEL_ERROR" || status === "TIMED_OUT") {
+              updateConnStatus(false, "Reconectando Realtime...");
+            }
+          });
+      } catch (err) {
+        console.error(err);
+        updateConnStatus(false, "Erro de conexão Supabase");
+      }
+    }
+
+    async function fetchAllVotes(notify = false) {
+      if (!supabaseClient) return;
+      const { data, error } = await supabaseClient
+        .from("votos_parodia")
+        .select("*")
+        .eq("sala", state.sala);
+
+      if (error) {
+        console.error("Erro ao buscar votos:", error);
+        updateConnStatus(false, "Erro ao ler tabela votos_parodia");
+        if (notify) showToast("Erro ao sincronizar: verifique se a tabela votos_parodia foi criada.");
+        return;
+      }
+
+      updateConnStatus(true, "Supabase Realtime Ao Vivo");
+      const freshVotes = {};
+      (data || []).forEach((row) => {
+        freshVotes[`${row.jurado_id}__${row.equipe_id}`] = row;
+      });
+      state.votes = freshVotes;
+      persistLocalState();
+
+      if (activeJudgeId) {
+        renderJudgeInterface();
+      } else {
+        recomputeAndRender(true);
+      }
+      if (notify) showToast("Placar sincronizado com o banco!");
+    }
+
+    function updateConnStatus(isOnline, text) {
+      const adminBadge = document.getElementById("adminConnBadge");
+      const adminText = document.getElementById("adminConnText");
+      const judgeBadge = document.getElementById("judgeConnBadge");
+      const judgeText = document.getElementById("judgeConnText");
+
+      if (adminBadge) {
+        adminBadge.className = `conn-badge ${isOnline ? "online" : "offline"}`;
+        adminText.textContent = text;
+      }
+      if (judgeBadge) {
+        judgeBadge.className = `conn-badge ${isOnline ? "online" : "offline"}`;
+        judgeText.textContent = isOnline ? "Central Conectada" : text;
+      }
+    }
+
+    function saveSupabaseConfig() {
+      state.sbUrl = document.getElementById("sbUrlInput").value.trim();
+      state.sbKey = document.getElementById("sbKeyInput").value.trim();
+      state.sala = document.getElementById("roomInput").value.trim() || "parodia-qualidade-2026";
+      persistLocalState();
+      renderManageLists();
+      connectSupabase();
+      showToast("Configurações salvas! Conectando ao Supabase...");
+    }
+
+    /* ==========================================================================
+       4. JUDGE INTERFACE (STRICTLY ISOLATED VOTING)
+       ========================================================================== */
+    function renderJudgeInterface() {
+      const judge = state.judges.find((j) => j.id === activeJudgeId) || {
+        id: activeJudgeId,
+        name: `Jurado (${activeJudgeId})`
+      };
+      document.getElementById("judgeHeaderName").textContent = `🧑‍⚖️ ${judge.name}`;
+
+      let completedCount = 0;
+      const container = document.getElementById("judgeTeamsContainer");
+      container.innerHTML = "";
+
+      state.teams.forEach((team) => {
+        const voteKey = `${judge.id}__${team.id}`;
+        const savedVote = state.votes[voteKey];
+        if (savedVote) completedCount++;
+
+        if (!state.drafts[voteKey]) {
+          state.drafts[voteKey] = savedVote
+            ? {
+                criatividade: Number(savedVote.criatividade),
+                tema: Number(savedVote.tema),
+                participacao: Number(savedVote.participacao),
+                apresentacao: Number(savedVote.apresentacao),
+                animacao: Number(savedVote.animacao)
+              }
+            : { criatividade: 20, tema: 20, participacao: 16, apresentacao: 16, animacao: 8 };
+        }
+
+        const draft = state.drafts[voteKey];
+        const currentTotal = CRITERIA.reduce((acc, c) => acc + (Number(draft[c.key]) || 0), 0);
+
+        const card = document.createElement("div");
+        card.className = `judge-team-card ${savedVote ? "submitted" : ""}`;
+
+        let criteriaHtml = "";
+        CRITERIA.forEach((c) => {
+          const val = draft[c.key];
+          criteriaHtml += `
+            <div class="crit-row">
+              <div class="crit-top">
+                <span class="crit-name">${c.label}</span>
+                <span class="crit-max">Máx: ${c.max} pts</span>
+              </div>
+              <div class="crit-controls">
+                <input type="range" min="0" max="${c.max}" step="0.5" value="${val}"
+                  oninput="updateDraftScore('${voteKey}', '${c.key}', this.value, ${c.max}, true)" />
+                <input type="number" class="num-box" id="num_${voteKey}_${c.key}" min="0" max="${c.max}" step="0.5" value="${val}"
+                  onchange="updateDraftScore('${voteKey}', '${c.key}', this.value, ${c.max}, false)" />
+              </div>
+            </div>
+          `;
+        });
+
+        card.innerHTML = `
+          <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:12px;">
+            <div>
+              <h2 style="font-size:1.2rem; color:#fde047;">🎵 ${escapeHtml(team.name)}</h2>
+              <span class="status-pill ${savedVote ? "status-done" : "status-wait"}" style="margin-top:4px;">
+                ${savedVote ? "✓ Computado na Central" : "⏳ Pendente de lançamento"}
+              </span>
+            </div>
+            <div style="text-align:right;">
+              <div style="font-size:0.75rem; color:var(--text-muted); font-weight:700;">NOTA TOTAL</div>
+              <div style="font-size:1.75rem; font-weight:900; color:var(--teal);" id="total_${voteKey}">
+                ${currentTotal.toFixed(1).replace(".", ",")} <span style="font-size:0.85rem; color:#cbd5e1;">/100</span>
+              </div>
+            </div>
+          </div>
+
+          ${criteriaHtml}
+
+          <button class="btn ${savedVote ? "btn-gold" : "btn-primary"}" style="width:100%; padding:13px; font-size:1rem; margin-top:6px;"
+            id="btn_send_${voteKey}" onclick="submitTeamVote('${team.id}')">
+            ${savedVote ? "🔄 Atualizar Nota na Central" : "🚀 Lançar Nota"}
+          </button>
+        `;
+
+        container.appendChild(card);
+      });
+
+      const pill = document.getElementById("judgeProgressPill");
+      pill.textContent = `${completedCount} de ${state.teams.length} equipes lançadas`;
+      pill.className = `status-pill ${completedCount === state.teams.length ? "status-done" : "status-wait"}`;
+    }
+
+    function updateDraftScore(voteKey, critKey, rawVal, maxVal, fromSlider) {
+      let val = parseFloat(rawVal);
+      if (isNaN(val) || val < 0) val = 0;
+      if (val > maxVal) val = maxVal;
+
+      state.drafts[voteKey][critKey] = val;
+
+      const numInput = document.getElementById(`num_${voteKey}_${critKey}`);
+      if (numInput && fromSlider) numInput.value = val;
+
+      const total = CRITERIA.reduce((acc, c) => acc + (Number(state.drafts[voteKey][c.key]) || 0), 0);
+      const totalEl = document.getElementById(`total_${voteKey}`);
+      if (totalEl) {
+        totalEl.innerHTML = `${total.toFixed(1).replace(".", ",")} <span style="font-size:0.85rem; color:#cbd5e1;">/100</span>`;
+      }
+    }
+
+    async function submitTeamVote(teamId) {
+      if (!supabaseClient) {
+        showToast("⚠️ Link sem credenciais do Supabase. Peça um novo link ao administrador.");
+        return;
+      }
+
+      const judge = state.judges.find((j) => j.id === activeJudgeId) || { id: activeJudgeId, name: activeJudgeId };
+      const team = state.teams.find((t) => t.id === teamId);
+      if (!team) return;
+
+      const voteKey = `${judge.id}__${team.id}`;
+      const draft = state.drafts[voteKey];
+      const total = CRITERIA.reduce((acc, c) => acc + (Number(draft[c.key]) || 0), 0);
+
+      const btn = document.getElementById(`btn_send_${voteKey}`);
+      if (btn) {
+        btn.disabled = true;
+        btn.textContent = "⏳ Enviando para a central...";
+      }
+
+      const payload = {
+        id: `${state.sala}__${voteKey}`,
+        sala: state.sala,
+        jurado_id: judge.id,
+        jurado_nome: judge.name,
+        equipe_id: team.id,
+        equipe_nome: team.name,
+        criatividade: Number(draft.criatividade),
+        tema: Number(draft.tema),
+        participacao: Number(draft.participacao),
+        apresentacao: Number(draft.apresentacao),
+        animacao: Number(draft.animacao),
+        total: Number(total.toFixed(2)),
+        atualizado_em: new Date().toISOString()
+      };
+
+      const { error } = await supabaseClient
+        .from("votos_parodia")
+        .upsert(payload, { onConflict: "id" });
+
+      if (error) {
+        console.error(error);
+        showToast("❌ Falha ao enviar nota. Verifique sua internet.");
+        if (btn) {
+          btn.disabled = false;
+          btn.textContent = "🚀 Tentar Novamente";
+        }
+        return;
+      }
+
+      state.votes[voteKey] = payload;
+      persistLocalState();
+      renderJudgeInterface();
+      showToast(`✅ Nota de ${team.name} computada na central!`);
+    }
+
+    async function submitAllJudgeTeams() {
+      for (const team of state.teams) {
+        await submitTeamVote(team.id);
+      }
+    }
+
+    /* ==========================================================================
+       5. SCOREBOARD CALCULATION, ANIMATED PODIUM & ADMIN TABLES
+       ========================================================================== */
+    function computeStandings() {
+      const strictMode = document.getElementById("strictModeChk")?.checked || false;
+      const totalJudges = state.judges.length;
+
+      const results = state.teams.map((team) => {
+        const teamVotes = state.judges
+          .map((j) => state.votes[`${j.id}__${team.id}`])
+          .filter(Boolean);
+
+        const count = teamVotes.length;
+        const sums = { criatividade: 0, tema: 0, participacao: 0, apresentacao: 0, animacao: 0 };
+
+        teamVotes.forEach((v) => {
+          CRITERIA.forEach((c) => {
+            sums[c.key] += Number(v[c.key]) || 0;
+          });
+        });
+
+        const avgs = {};
+        let finalScore = 0;
+        if (count > 0) {
+          CRITERIA.forEach((c) => {
+            avgs[c.key] = sums[c.key] / count;
+            finalScore += avgs[c.key];
+          });
+        } else {
+          CRITERIA.forEach((c) => (avgs[c.key] = 0));
+        }
+
+        const eligible = strictMode ? count >= totalJudges && totalJudges > 0 : count > 0;
+
+        return {
+          team,
+          count,
+          totalJudges,
+          avgs,
+          finalScore: eligible ? finalScore : -1,
+          rawScore: finalScore
+        };
+      });
+
+      results.sort((a, b) => b.finalScore - a.finalScore);
+      return results;
+    }
+
+    function recomputeAndRender(animateBump = false) {
+      const standings = computeStandings();
+      const totalExpected = state.judges.length * state.teams.length;
+      const totalReceived = Object.keys(state.votes).filter((k) => {
+        const [jId, tId] = k.split("__");
+        return state.judges.some((j) => j.id === jId) && state.teams.some((t) => t.id === tId);
+      }).length;
+
+      const progressBadge = document.getElementById("evalProgressBadge");
+      if (progressBadge) {
+        progressBadge.textContent = `Avaliações: ${totalReceived} / ${totalExpected}`;
+      }
+
+      // Update Top 3 Podium
+      const currentTopIds = standings.slice(0, 3).map((s) => `${s.team.id}:${s.finalScore.toFixed(1)}`);
+      const changed = JSON.stringify(currentTopIds) !== JSON.stringify(lastTopOrder);
+      lastTopOrder = currentTopIds;
+
+      for (let pos = 1; pos <= 3; pos++) {
+        const item = standings[pos - 1];
+        const colEl = document.getElementById(`podium-${pos}`);
+        const nameEl = document.getElementById(`name-${pos}`);
+        const ptsEl = document.getElementById(`pts-${pos}`);
+        const metaEl = document.getElementById(`meta-${pos}`);
+
+        if (!item) {
+          nameEl.textContent = "---";
+          ptsEl.textContent = "--";
+          metaEl.textContent = "";
+          continue;
+        }
+
+        nameEl.textContent = item.team.name;
+        metaEl.textContent = `${item.count} de ${item.totalJudges} jurados`;
+
+        if (item.finalScore < 0) {
+          ptsEl.textContent = "00,0";
+        } else {
+          animateNumber(ptsEl, item.finalScore);
+        }
+
+        if (animateBump && changed && colEl) {
+          colEl.classList.remove("bump");
+          void colEl.offsetWidth;
+          colEl.classList.add("bump");
+        }
+      }
+
+      // Update Stage Footer Banner
+      const banner = document.getElementById("stageStatusBanner");
+      if (banner) {
+        if (totalReceived === 0) {
+          banner.textContent = "QUALIDADE TAMBÉM SE CANTA! • AGUARDANDO NOTAS DOS JURADOS";
+        } else if (totalReceived < totalExpected) {
+          banner.textContent = `VOTAÇÃO EM ANDAMENTO • ${totalReceived} DE ${totalExpected} AVALIAÇÕES COMPUTADAS`;
+        } else {
+          banner.textContent = "🎉 TODAS AS AVALIAÇÕES CONCLUÍDAS! CLIQUE EM 'REVELAR CAMPEÃ'";
+        }
+      }
+
+      // Render Consolidated Table
+      const summaryBody = document.getElementById("summaryTableBody");
+      if (summaryBody) {
+        summaryBody.innerHTML = standings
+          .map((s, idx) => `
+            <tr>
+              <td><strong>${idx + 1}º</strong></td>
+              <td><strong>${escapeHtml(s.team.name)}</strong></td>
+              <td>${s.count ? s.avgs.criatividade.toFixed(1) : "--"}</td>
+              <td>${s.count ? s.avgs.tema.toFixed(1) : "--"}</td>
+              <td>${s.count ? s.avgs.participacao.toFixed(1) : "--"}</td>
+              <td>${s.count ? s.avgs.apresentacao.toFixed(1) : "--"}</td>
+              <td>${s.count ? s.avgs.animacao.toFixed(1) : "--"}</td>
+              <td><strong style="color:#fde047; font-size:1rem;">${s.count ? s.rawScore.toFixed(1) : "--"}</strong></td>
+              <td><span class="status-pill ${s.count === s.totalJudges ? "status-done" : "status-wait"}">${s.count}/${s.totalJudges}</span></td>
+            </tr>
+          `)
+          .join("");
+      }
+
+      // Render Individual Judge Audit Table
+      const auditBody = document.getElementById("auditTableBody");
+      if (auditBody) {
+        let rowsHtml = "";
+        state.judges.forEach((judge) => {
+          state.teams.forEach((team) => {
+            const v = state.votes[`${judge.id}__${team.id}`];
+            rowsHtml += `
+              <tr>
+                <td><strong>${escapeHtml(judge.name)}</strong></td>
+                <td>${escapeHtml(team.name)}</td>
+                <td>${v ? Number(v.criatividade).toFixed(1) : "-"}</td>
+                <td>${v ? Number(v.tema).toFixed(1) : "-"}</td>
+                <td>${v ? Number(v.participacao).toFixed(1) : "-"}</td>
+                <td>${v ? Number(v.apresentacao).toFixed(1) : "-"}</td>
+                <td>${v ? Number(v.animacao).toFixed(1) : "-"}</td>
+                <td><strong>${v ? Number(v.total).toFixed(1) : "-"}</strong></td>
+                <td>
+                  <span class="status-pill ${v ? "status-done" : "status-wait"}">
+                    ${v ? "✓ Computado" : "Pendente"}
+                  </span>
+                </td>
+              </tr>
+            `;
+          });
+        });
+        auditBody.innerHTML = rowsHtml;
+      }
+    }
+
+    function animateNumber(el, target) {
+      const current = parseFloat(el.textContent.replace(",", ".")) || 0;
+      const start = performance.now();
+      const duration = 550;
+
+      function step(now) {
+        const p = Math.min((now - start) / duration, 1);
+        const eased = 1 - Math.pow(1 - p, 3);
+        const val = current + (target - current) * eased;
+        el.textContent = val.toFixed(1).replace(".", ",");
+        if (p < 1) requestAnimationFrame(step);
+      }
+      requestAnimationFrame(step);
+    }
+
+    /* ==========================================================================
+       6. JUDGE & TEAM MANAGEMENT + SELF-CONTAINED SHARE LINKS
+       ========================================================================== */
+    function buildJudgeShareUrl(judgeId) {
+      const url = new URL(window.location.href.split("?")[0]);
+      url.searchParams.set("sala", state.sala);
+      url.searchParams.set("jurado", judgeId);
+      if (state.sbUrl) url.searchParams.set("u", state.sbUrl);
+      if (state.sbKey) url.searchParams.set("k", state.sbKey);
+
+      const cfgPayload = btoa(unescape(encodeURIComponent(JSON.stringify({
+        j: state.judges,
+        t: state.teams
+      }))));
+      url.searchParams.set("cfg", cfgPayload);
+      return url.toString();
+    }
+
+    function renderManageLists() {
+      const jList = document.getElementById("judgesManageList");
+      if (jList) {
+        jList.innerHTML = state.judges
+          .map(
+            (j) => `
+            <div style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px; padding:10px; background:rgba(255,255,255,0.05); border-radius:10px; margin-bottom:8px;">
+              <input type="text" class="input-ctrl" style="max-width:190px; padding:6px 10px;" value="${escapeHtml(j.name)}"
+                onchange="renameJudge('${j.id}', this.value)" />
+              <div style="display:flex; gap:6px; flex-wrap:wrap;">
+                <button class="btn btn-primary btn-sm" onclick="copyJudgeLink('${j.id}')">🔗 Copiar Link</button>
+                <button class="btn btn-secondary btn-sm" onclick="shareWhatsApp('${j.id}')">📲 WhatsApp</button>
+                <button class="btn btn-danger btn-sm" onclick="removeJudge('${j.id}')">✖</button>
+              </div>
+            </div>
+          `
+          )
+          .join("");
+      }
+
+      const tList = document.getElementById("teamsManageList");
+      if (tList) {
+        tList.innerHTML = state.teams
+          .map(
+            (t) => `
+            <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; padding:10px; background:rgba(255,255,255,0.05); border-radius:10px; margin-bottom:8px;">
+              <input type="text" class="input-ctrl" style="padding:6px 10px;" value="${escapeHtml(t.name)}"
+                onchange="renameTeam('${t.id}', this.value)" />
+              <button class="btn btn-danger btn-sm" onclick="removeTeam('${t.id}')">✖ Excluir</button>
+            </div>
+          `
+          )
+          .join("");
+      }
+    }
+
+    function addJudge() {
+      const input = document.getElementById("newJudgeName");
+      const name = input.value.trim();
+      if (!name) return;
+      state.judges.push({ id: "j" + Date.now().toString(36), name });
+      input.value = "";
+      persistLocalState();
+      renderManageLists();
+      recomputeAndRender();
+      showToast(`Jurado "${name}" adicionado!`);
+    }
+
+    function renameJudge(id, newName) {
+      const j = state.judges.find((item) => item.id === id);
+      if (j && newName.trim()) {
+        j.name = newName.trim();
+        persistLocalState();
+        recomputeAndRender();
+      }
+    }
+
+    function removeJudge(id) {
+      if (state.judges.length <= 1) {
+        showToast("Mantenha pelo menos 1 jurado.");
+        return;
+      }
+      state.judges = state.judges.filter((j) => j.id !== id);
+      persistLocalState();
+      renderManageLists();
+      recomputeAndRender();
+    }
+
+    function addTeam() {
+      const input = document.getElementById("newTeamName");
+      const name = input.value.trim();
+      if (!name) return;
+      state.teams.push({ id: "e" + Date.now().toString(36), name });
+      input.value = "";
+      persistLocalState();
+      renderManageLists();
+      recomputeAndRender();
+      showToast(`Equipe "${name}" adicionada!`);
+    }
+
+    function renameTeam(id, newName) {
+      const t = state.teams.find((item) => item.id === id);
+      if (t && newName.trim()) {
+        t.name = newName.trim();
+        persistLocalState();
+        recomputeAndRender();
+      }
+    }
+
+    function removeTeam(id) {
+      if (state.teams.length <= 1) {
+        showToast("Mantenha pelo menos 1 equipe.");
+        return;
+      }
+      state.teams = state.teams.filter((t) => t.id !== id);
+      persistLocalState();
+      renderManageLists();
+      recomputeAndRender();
+    }
+
+    function copyJudgeLink(judgeId) {
+      const link = buildJudgeShareUrl(judgeId);
+      navigator.clipboard.writeText(link).then(() => {
+        showToast("🔗 Link exclusivo do jurado copiado!");
+      });
+    }
+
+    function shareWhatsApp(judgeId) {
+      const judge = state.judges.find((j) => j.id === judgeId);
+      const link = buildJudgeShareUrl(judgeId);
+      const msg = encodeURIComponent(
+        `🎤 *Paródia da Qualidade — Cédula de Votação*\nOlá, *${judge?.name || "Jurado"}*! Acesse seu link exclusivo para lançar suas notas ao vivo:\n${link}`
+      );
+      window.open(`https://wa.me/?text=${msg}`, "_blank");
+    }
+
+    async function clearAllVotes() {
+      if (!confirm("Deseja realmente apagar todos os votos desta sala?")) return;
+      if (supabaseClient) {
+        await supabaseClient.from("votos_parodia").delete().eq("sala", state.sala);
+      }
+      state.votes = {};
+      persistLocalState();
+      recomputeAndRender();
+      showToast("Todos os votos da sala foram zerados.");
+    }
+
+    /* ==========================================================================
+       7. UI HELPERS, CHAMPION REVEAL & CONFETTI
+       ========================================================================== */
+    function switchTab(tabId) {
+      document.querySelectorAll(".view-section").forEach((el) => el.classList.remove("active"));
+      document.querySelectorAll(".tab-btn").forEach((btn) => btn.classList.remove("active"));
+      document.getElementById(tabId).classList.add("active");
+      document.querySelector(`[data-tab="${tabId}"]`).classList.add("active");
+    }
+
+    function toggleSqlModal() {
+      const box = document.getElementById("sqlBox");
+      box.style.display = box.style.display === "none" ? "block" : "none";
+    }
+
+    function copySql() {
+      navigator.clipboard.writeText(document.getElementById("sqlCode").textContent);
+      showToast("SQL copiado para a área de transferência!");
+    }
+
+    function openReveal() {
+      const standings = computeStandings().filter((s) => s.finalScore >= 0);
+      const subEl = document.getElementById("revealSubtitle");
+      const nameEl = document.getElementById("revealWinnerName");
+      const scoreEl = document.getElementById("revealWinnerScore");
+
+      if (!standings.length) {
+        subEl.textContent = "PLACAR EM PREPARAÇÃO";
+        nameEl.textContent = "AGUARDANDO AVALIAÇÕES";
+        scoreEl.textContent = "-- PONTOS";
+      } else if (
+        standings.length > 1 &&
+        Math.abs(standings[0].finalScore - standings[1].finalScore) < 0.001
+      ) {
+        subEl.textContent = "TEMOS UM EMPATE NA LIDERANÇA!";
+        nameEl.textContent = `${standings[0].team.name} & ${standings[1].team.name}`;
+        scoreEl.textContent = `${standings[0].finalScore.toFixed(1).replace(".", ",")} PONTOS`;
+        burstConfetti();
+      } else {
+        subEl.textContent = "E A GRANDE CAMPEÃ É...";
+        nameEl.textContent = standings[0].team.name;
+        scoreEl.textContent = `${standings[0].finalScore.toFixed(1).replace(".", ",")} PONTOS`;
+        burstConfetti();
+      }
+
+      document.getElementById("revealOverlay").classList.add("active");
+    }
+
+    function closeReveal() {
+      document.getElementById("revealOverlay").classList.remove("active");
+    }
+
+    function showToast(msg) {
+      const box = document.getElementById("toastBox");
+      box.textContent = msg;
+      box.classList.add("show");
+      clearTimeout(box._timer);
+      box._timer = setTimeout(() => box.classList.remove("show"), 3200);
+    }
+
+    function escapeHtml(str) {
+      return String(str).replace(/[&<>"']/g, (m) => ({
+        "&": "&amp;",
+        "<": "&lt;",
+        ">": "&gt;",
+        '"': "&quot;",
+        "'": "&#39;"
+      }[m]));
+    }
+
+    /* Confetti Engine */
+    let confettiParticles = [];
+    function initConfettiCanvas() {
+      const canvas = document.getElementById("confettiCanvas");
+      if (!canvas) return;
+      const ctx = canvas.getContext("2d");
+      if (!ctx) return;
+
+      const resize = () => {
+        canvas.width = window.innerWidth;
+        canvas.height = window.innerHeight;
+      };
+      resize();
+      window.addEventListener("resize", resize);
+
+      const colors = ["#fde047", "#38bdf8", "#00d4b2", "#f43f5e", "#a855f7"];
+      for (let i = 0; i < 42; i++) {
+        confettiParticles.push({
+          x: Math.random() * canvas.width,
+          y: Math.random() * canvas.height,
+          r: 4 + Math.random() * 5,
+          dx: -1 + Math.random() * 2,
+          dy: 0.9 + Math.random() * 1.8,
+          color: colors[i % colors.length],
+          tilt: Math.random() * Math.PI
+        });
+      }
+
+      function loop() {
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        confettiParticles.forEach((p) => {
+          p.x += p.dx;
+          p.y += p.dy;
+          p.tilt += 0.05;
+          if (p.y > canvas.height) {
+            p.y = -10;
+            p.x = Math.random() * canvas.width;
+          }
+          ctx.save();
+          ctx.translate(p.x, p.y);
+          ctx.rotate(p.tilt);
+          ctx.fillStyle = p.color;
+          ctx.fillRect(-p.r, -p.r / 2, p.r * 2, p.r);
+          ctx.restore();
+        });
+        requestAnimationFrame(loop);
+      }
+      requestAnimationFrame(loop);
+    }
+
+    function burstConfetti() {
+      confettiParticles.forEach((p) => {
+        p.y = Math.random() * (window.innerHeight * 0.45);
+        p.dy = 2.2 + Math.random() * 2.8;
+      });
+    }
+  </script>
+</body>
+</html>
