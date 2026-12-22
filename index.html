@@ -333,14 +333,11 @@ body.gridview #stage{opacity:0; filter:blur(14px); pointer-events:none}
 
 .card{
   position:absolute; top:0; left:0;
-  width:var(--cw); height:calc(var(--cw) / 1.5);
-  margin-left:calc(var(--cw) / -2);
-  margin-top:calc(var(--cw) / -3);
+  width:calc(var(--cw) * var(--sw, 1));
+  height:calc(var(--cw) * var(--sh, .6667));
+  margin-left:calc(var(--cw) * var(--sw, 1) / -2);
+  margin-top:calc(var(--cw) * var(--sh, .6667) / -2);
   cursor:pointer;
-}
-.card.tall{
-  height:calc(var(--cw) * 1.25);
-  margin-top:calc(var(--cw) * -.625);
 }
 .card figure{
   width:100%; height:100%;
@@ -430,14 +427,13 @@ body.revealed #headline .inner > span{
 }
 body.gridview #grid{opacity:1; pointer-events:auto}
 .rows{
-  display:grid;
-  grid-template-columns:repeat(auto-fill, minmax(260px, 1fr));
-  gap:clamp(10px, 1.4vw, 20px);
+  columns:260px; column-gap:clamp(10px, 1.4vw, 20px);
   max-width:1680px; margin:0 auto;
 }
 .rows figure{
   position:relative;
-  aspect-ratio:3/2;
+  aspect-ratio:var(--ar, 1.5);
+  break-inside:avoid; margin-bottom:clamp(10px, 1.4vw, 20px);
   overflow:hidden;
   border-radius:3px;
   background:#0b0b0b;
@@ -474,7 +470,7 @@ body.lit #lit{opacity:1; pointer-events:auto}
 #lit .scrim{position:absolute; inset:0}
 #lit .plate{
   position:relative;
-  width:min(72vw, 860px, calc((100vh - 230px) * 1.5));
+  width:min(72vw, 860px, calc((100vh - 230px) * var(--ar, 1.5)));
   transform-origin:50% 50%;
   transition:transform .62s var(--ease), opacity .42s var(--ease);
 }
@@ -482,7 +478,7 @@ body.lit #lit{opacity:1; pointer-events:auto}
 #lit .shot{
   position:relative;
   width:100%;
-  aspect-ratio:3/2;
+  aspect-ratio:var(--ar, 1.5);
   border-radius:2px;
   background:#0b0b0b;
 }
@@ -565,7 +561,7 @@ body.menuopen #menu{clip-path:inset(0 0 0 0); pointer-events:auto}
 #headline em{font-style:italic;color:var(--accent-2)}
 body.gridview #headline,body.lit #headline{visibility:hidden}
 .colophon a{color:inherit;text-decoration:none}
-#lit .shot video{width:100%;height:100%;object-fit:cover;border-radius:2px;display:block}
+#lit .shot video{width:100%;height:100%;object-fit:contain;background:#000;border-radius:2px;display:block}
 #lit .meta .btn{margin-top:14px;padding:11px 20px;font-size:13px}
 
 /* ---------- painéis: consultoria, pacotes, locais, sessões ---------- */
@@ -710,8 +706,8 @@ input[type=number]{width:90px;padding:8px 12px;border-radius:10px;border:1px sol
   .bio p{font-size:12px}
   .colophon{font-size:11px}
   #lit .meta{grid-template-columns:1fr; gap:10px; padding-top:14px}
-  #lit .plate{width:min(92vw, calc((100dvh - 220px) * 1.5))}
-  .rows{grid-template-columns:repeat(auto-fill, minmax(150px, 1fr))}
+  #lit .plate{width:min(92vw, calc((100dvh - 220px) * var(--ar, 1.5)))}
+  .rows{columns:150px}
   #grid{padding-top:calc(var(--pad) * 2.8 + var(--safe-top))}
 }
 @media (max-width:768px){
@@ -745,7 +741,7 @@ input[type=number]{width:90px;padding:8px 12px;border-radius:10px;border:1px sol
   #lit h2{font-size:clamp(20px, 5.6vw, 26px)}
   #lit .note{font-size:12.5px; line-height:1.58}
   #lit .close{top:8px; right:8px}
-  .rows{grid-template-columns:repeat(2, minmax(0, 1fr)); gap:8px}
+  .rows{columns:2; column-gap:8px} .rows figure{margin-bottom:8px}
   #grid{padding:calc(var(--pad) * 2.4 + var(--safe-top)) calc(var(--pad) + var(--safe-right)) calc(var(--pad) * 2.8 + var(--safe-bottom)) calc(var(--pad) + var(--safe-left))}
   .rows figcaption{font-size:13px; opacity:1; transform:none; padding:18px 10px 8px}
 }
@@ -753,7 +749,7 @@ input[type=number]{width:90px;padding:8px 12px;border-radius:10px;border:1px sol
   :root{--hw:min(88vw, 320px)}
   .bio .who{gap:10px; margin-bottom:10px}
   .bio p{display:none}
-  .rows{grid-template-columns:1fr}
+  .rows{columns:1}
   #menu nav{gap:2px}
   #menu a{font-size:clamp(22px, 8.5vw, 34px)}
 }
@@ -762,7 +758,7 @@ input[type=number]{width:90px;padding:8px 12px;border-radius:10px;border:1px sol
   #headline{font-size:clamp(18px, 4.8vh, 28px)}
   #lit{padding-top:calc(36px + var(--safe-top))}
   #lit .meta{padding-top:10px}
-  #lit .plate{width:min(58vw, calc((100dvh - 80px) * 1.5))}
+  #lit .plate{width:min(58vw, calc((100dvh - 80px) * var(--ar, 1.5)))}
   header{padding-top:calc(8px + var(--safe-top))}
 }
 @media (prefers-reduced-motion:reduce){
@@ -933,6 +929,7 @@ var CONFIG = {
   introEye: false,                         // true: abertura com animação de olho (gerada no código); false: usa o vídeo abaixo
   introFilm: "video-h264.mp4",    // vídeo de abertura (nome do arquivo no bucket)
   introFilmMobile: null,                  // versão vertical 9:16 para celular, ex.: "hero-vertical.mp4"
+  introFit: "contain",                    // "contain" mostra o vídeo inteiro; "cover" preenche a tela cortando
   introPos: "50% 50%",                    // parte do vídeo visível: "0% 50%" esquerda, "100% 50%" direita
   introRate: 2,                           // velocidade da abertura
   introMaxMs: 7000,                       // a abertura nunca passa deste tempo
@@ -957,8 +954,9 @@ var CONFIG = {
     { day: "Sáb 12/12", times: ["09:00","09:30","10:00","10:30","11:00"], taken: [] }
   ],
   testimonials: [
-    { q: "Em 20 minutos saíram as fotos mais bonitas que já tivemos", a: "Camila" },
-    { q: "Processo leve, sem estresse, e as crianças amaram.", a: "Rafael M." }
+    { q: "Em 20 minutos saíram as fotos mais bonitas que já tivemos da família inteira.", a: "Camila & família" },
+    { q: "Processo leve, sem estresse, e as crianças amaram o cenário de Natal.", a: "Rafael M." },
+    { q: "Reservei pelo WhatsApp em um minuto e recebi tudo antes do Natal.", a: "Juliana P." }
   ]
 };
 
@@ -1154,12 +1152,21 @@ function step(){
 }
 
 var thumbSrc = [];
+function setAR(i, w, h){
+  if (!w || !h) return;
+  var ar = w / h; SHOTS[i].ar = ar;
+  var c = cards[i];
+  c.style.setProperty("--sw", Math.sqrt(ar / 1.5).toFixed(4));
+  c.style.setProperty("--sh", (1 / Math.sqrt(1.5 * ar)).toFixed(4));
+  var g = document.querySelectorAll("#grid figure")[i];
+  if (g) g.style.setProperty("--ar", ar.toFixed(4));
+}
 function paint(){
   cards.forEach(function(c, i){
     var img = c.querySelector("img");
     loadScaled(SHOTS[i].img, cardDecodeMax(), function(src){
       thumbSrc[i] = src;
-      img.addEventListener("load", function(){ img.classList.add("in"); }, {once:true});
+      img.addEventListener("load", function(){ img.classList.add("in"); setAR(i, img.naturalWidth, img.naturalHeight); }, {once:true});
       img.src = src;
       if (gridImgs[i]) gridImgs[i].src = src;
       step();
@@ -1429,6 +1436,7 @@ if (hasFilm){
   film.setAttribute("webkit-playsinline", "");
   film.src = INTRO_FILM;
   film.style.objectPosition = CONFIG.introPos;
+  film.style.objectFit = CONFIG.introFit || "contain";
 
   // counts toward the splash either way, so a bad codec cannot stall it
   film.addEventListener("canplaythrough", step, {once:true});
@@ -1552,6 +1560,7 @@ function openShot(i, fromEl){
   /* The card is already on screen. Show that immediately, then replace it
      with the full file once it has actually decoded — never a black frame. */
   var litVid = $("#litVid");
+  $("#lit").style.setProperty("--ar", (s.ar || 1.5).toFixed(4));
   litImg.style.display = s.video ? "none" : "block";
   litVid.style.display = s.video ? "block" : "none";
   litImg.src = (preview && preview.src) ? preview.src : s.img;
@@ -1743,7 +1752,7 @@ function finishQuiz(){
   var order = SHOTS.map(function(s, i){ return {i:i, sc:score(s)}; }).sort(function(a, b){ return b.sc - a.sc; });
   qRows.innerHTML = order.map(function(x){
     var s = SHOTS[x.i], lb = x.sc >= 9 ? "Combina 100%" : x.sc >= 7 ? "Muito parecido" : "Para inspirar";
-    return '<figure data-idx="' + x.i + '"' + (x.sc >= 7 ? '' : ' class="dim"') + '><img alt="' + s.t + '" src="' + (thumbSrc[x.i] || s.img) +
+    return '<figure data-idx="' + x.i + '"' + (x.sc >= 7 ? '' : ' class="dim"') + ' style="--ar:' + (s.ar || 1.5) + '"><img alt="' + s.t + '" src="' + (thumbSrc[x.i] || s.img) +
            '"><span class="tag">' + lb + '</span><figcaption>' + s.t + '</figcaption></figure>';
   }).join("");
   qHead.scrollIntoView({behavior: reduce ? "auto" : "smooth", block:"start"});
